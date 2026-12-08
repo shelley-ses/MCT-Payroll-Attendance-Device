@@ -18,7 +18,7 @@ public class ViewDetailsModal : BaseModalForm
         bool[]? workingDays = null)
     {
         Size = new Size(690, 654);
-        BackColor = AppTheme.Colors.SurfaceWhite;
+        BackColor = AppTheme.Colors.SurfaceModal;
 
         var header = BuildUnifiedHeader("Employee information");
 
@@ -26,7 +26,7 @@ public class ViewDetailsModal : BaseModalForm
         var body = new Panel
         {
             Dock = DockStyle.Fill,
-            BackColor = AppTheme.Colors.SurfaceWhite
+            BackColor = AppTheme.Colors.SurfaceModal
         };
 
         var avatar = new AvatarBadge

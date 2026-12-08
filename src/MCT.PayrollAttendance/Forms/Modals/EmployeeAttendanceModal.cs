@@ -16,7 +16,7 @@ public class EmployeeAttendanceModal : BaseModalForm
         string empId = "EMP12345")
     {
         Size = new Size(774, 683);
-        BackColor = AppTheme.Colors.SurfaceWhite;
+        BackColor = AppTheme.Colors.SurfaceModal;
 
         var header = BuildUnifiedHeader("Employee Attendance Details", asBadge: true);
 

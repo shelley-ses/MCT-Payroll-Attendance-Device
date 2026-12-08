@@ -16,6 +16,8 @@ public class LoginForm : Form
     {
         Text = "MCT Payroll Attendance — Sign In";
         StartPosition = FormStartPosition.CenterScreen;
+        AutoScaleMode = AutoScaleMode.Dpi;
+        AutoScaleDimensions = new SizeF(96F, 96F);
         Size = new Size(1440, 900);
         MinimumSize = new Size(1080, 720);
         BackColor = AppTheme.Colors.SurfaceCanvas;
@@ -73,7 +75,10 @@ public class LoginForm : Form
             Text = "One Workforce.",
             Font = heroFont,
             ForeColor = heroDark,
-            AutoSize = true,
+            UseCompatibleTextRendering = true,
+            AutoSize = false,
+            Size = new Size(600, 52),
+            TextAlign = ContentAlignment.MiddleLeft,
             Margin = new Padding(0)
         });
 
@@ -82,7 +87,10 @@ public class LoginForm : Form
             Text = "Multiple Companies.",
             Font = heroFont,
             ForeColor = heroDark,
-            AutoSize = true,
+            UseCompatibleTextRendering = true,
+            AutoSize = false,
+            Size = new Size(600, 52),
+            TextAlign = ContentAlignment.MiddleLeft,
             Margin = new Padding(0)
         });
 
@@ -91,8 +99,11 @@ public class LoginForm : Form
             Text = "One Payroll.",
             Font = heroFont,
             ForeColor = AppTheme.Colors.Primary,
-            AutoSize = true,
-            Margin = new Padding(0, 0, 0, 10)
+            UseCompatibleTextRendering = true,
+            AutoSize = false,
+            Size = new Size(600, 52),
+            TextAlign = ContentAlignment.MiddleLeft,
+            Margin = new Padding(0, 0, 0, 12)
         });
 
         heroStack.Controls.Add(new Label
@@ -100,6 +111,7 @@ public class LoginForm : Form
             Text = "A centralized platform to manage employee information, attendance,\nsalary computations, and payslips across all MCT companies.",
             Font = AppTheme.Typography.CreateFont(12.5f, FontStyle.Regular),
             ForeColor = heroDark,
+            UseCompatibleTextRendering = true,
             AutoSize = true,
             Margin = new Padding(2, 0, 0, 0)
         });
@@ -113,7 +125,9 @@ public class LoginForm : Form
             Dock = DockStyle.Fill,
             ColumnCount = 3,
             RowCount = 3,
-            BackColor = AppTheme.Colors.SurfaceCanvas
+            BackColor = AppTheme.Colors.SurfaceCanvas,
+            Margin = new Padding(0),
+            Padding = new Padding(0)
         };
         rightHost.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 50f));
         rightHost.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 580f));
@@ -122,46 +136,102 @@ public class LoginForm : Form
         rightHost.RowStyles.Add(new RowStyle(SizeType.Absolute, 640f));
         rightHost.RowStyles.Add(new RowStyle(SizeType.Percent, 50f));
 
-        var card = new Panel
+        var shadowHost = new Panel
+        {
+            Dock = DockStyle.Fill,
+            BackColor = AppTheme.Colors.SurfaceCanvas,
+            Padding = new Padding(6, 4, 6, 8),
+            Margin = new Padding(0)
+        };
+        shadowHost.Paint += (_, e) =>
+        {
+            e.Graphics.SmoothingMode = System.Drawing.Drawing2D.SmoothingMode.AntiAlias;
+            int cardW = shadowHost.Width - shadowHost.Padding.Horizontal;
+            int cardH = shadowHost.Height - shadowHost.Padding.Vertical;
+            if (cardW <= 0 || cardH <= 0)
+            {
+                return;
+            }
+
+            for (int i = 3; i >= 1; i--)
+            {
+                var shadowRect = new Rectangle(
+                    shadowHost.Padding.Left - i + 1,
+                    shadowHost.Padding.Top + i,
+                    cardW + (i - 1) * 2,
+                    cardH + (i - 1));
+                using var path = AppTheme.CreateRoundedRectPath(shadowRect, AppTheme.Radii.Modal + i);
+                using var brush = new SolidBrush(Color.FromArgb(14 - i * 3, 15, 23, 42));
+                e.Graphics.FillPath(brush, path);
+            }
+        };
+
+        var card = new RoundedPanel
         {
             Dock = DockStyle.Fill,
             BackColor = AppTheme.Colors.SurfaceWhite,
-            Padding = new Padding(44, 64, 44, 48)
+            CornerRadius = AppTheme.Radii.Modal,
+            BorderColor = AppTheme.Colors.BorderDefault,
+            BorderThickness = 1f,
+            Padding = new Padding(64, 48, 64, 48),
+            Margin = new Padding(0)
         };
 
-        var cardLayout = new TableLayoutPanel
+        var cardCenterHost = new TableLayoutPanel
         {
             Dock = DockStyle.Fill,
             ColumnCount = 1,
+            RowCount = 3,
+            BackColor = AppTheme.Colors.SurfaceWhite,
+            Margin = new Padding(0),
+            Padding = new Padding(0)
+        };
+        cardCenterHost.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100f));
+        cardCenterHost.RowStyles.Add(new RowStyle(SizeType.Percent, 50f));
+        cardCenterHost.RowStyles.Add(new RowStyle(SizeType.AutoSize));
+        cardCenterHost.RowStyles.Add(new RowStyle(SizeType.Percent, 50f));
+
+        var cardLayout = new TableLayoutPanel
+        {
+            Dock = DockStyle.Top,
+            AutoSize = true,
+            AutoSizeMode = AutoSizeMode.GrowAndShrink,
+            ColumnCount = 1,
             RowCount = 6,
-            BackColor = AppTheme.Colors.SurfaceWhite
+            BackColor = AppTheme.Colors.SurfaceWhite,
+            Margin = new Padding(0),
+            Padding = new Padding(0)
         };
         cardLayout.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100f));
-        cardLayout.RowStyles.Add(new RowStyle(SizeType.Absolute, 76f));  // Welcome Back!
-        cardLayout.RowStyles.Add(new RowStyle(SizeType.Absolute, 56f));  // Subtitle
-        cardLayout.RowStyles.Add(new RowStyle(SizeType.Absolute, 84f));  // Email
-        cardLayout.RowStyles.Add(new RowStyle(SizeType.Absolute, 78f));  // Password
-        cardLayout.RowStyles.Add(new RowStyle(SizeType.Absolute, 36f));  // Forgot link
-        cardLayout.RowStyles.Add(new RowStyle(SizeType.Percent, 100f));  // Sign In button
+        cardLayout.RowStyles.Add(new RowStyle(SizeType.AutoSize)); // Welcome Back
+        cardLayout.RowStyles.Add(new RowStyle(SizeType.AutoSize)); // Subtitle
+        cardLayout.RowStyles.Add(new RowStyle(SizeType.AutoSize)); // Email
+        cardLayout.RowStyles.Add(new RowStyle(SizeType.AutoSize)); // Password
+        cardLayout.RowStyles.Add(new RowStyle(SizeType.AutoSize)); // Forgot link
+        cardLayout.RowStyles.Add(new RowStyle(SizeType.AutoSize)); // Sign In button
 
         var lblWelcome = new Label
         {
             Text = "Welcome Back!",
-            Font = AppTheme.Typography.CreateFont(44f, FontStyle.Bold),
+            Font = AppTheme.Typography.CreateFont(34f, FontStyle.Bold),
             ForeColor = AppTheme.Colors.Primary,
             UseCompatibleTextRendering = true,
             TextAlign = ContentAlignment.MiddleCenter,
-            Dock = DockStyle.Fill
+            AutoSize = true,
+            Dock = DockStyle.Top,
+            Margin = new Padding(0)
         };
 
         var lblSub = new Label
         {
             Text = "Sign in to continue to MCT Payroll Management System",
-            Font = AppTheme.Typography.CreateFont(13f, FontStyle.Regular),
+            Font = AppTheme.Typography.CreateFont(11.5f, FontStyle.Regular),
             ForeColor = heroDark,
             UseCompatibleTextRendering = true,
-            TextAlign = ContentAlignment.TopCenter,
-            Dock = DockStyle.Fill
+            TextAlign = ContentAlignment.MiddleCenter,
+            AutoSize = true,
+            Dock = DockStyle.Top,
+            Margin = new Padding(0, 14, 0, 0)
         };
 
         _txtEmail = new AppTextBox
@@ -171,11 +241,12 @@ public class LoginForm : Form
             LeadingIcon = InputLeadingIcon.Email,
             BoxFillColor = AppTheme.Colors.SurfaceInput,
             DefaultBorderColor = AppTheme.Colors.BorderLoginInput,
-            BoxHeight = 49,
+            BoxHeight = 56,
+            Height = 56,
             CornerRadius = AppTheme.Radii.InputLarge,
-            InputFont = AppTheme.Typography.CreateFont(13f, FontStyle.Regular),
-            Dock = DockStyle.Fill,
-            Margin = new Padding(0, 8, 0, 0)
+            InputFont = AppTheme.Typography.CreateFont(12.5f, FontStyle.Regular),
+            Dock = DockStyle.Top,
+            Margin = new Padding(0, 48, 0, 0)
         };
 
         _txtPassword = new AppTextBox
@@ -187,58 +258,61 @@ public class LoginForm : Form
             UseSystemPasswordChar = true,
             BoxFillColor = AppTheme.Colors.SurfaceInput,
             DefaultBorderColor = AppTheme.Colors.BorderLoginInput,
-            BoxHeight = 49,
+            BoxHeight = 56,
+            Height = 56,
             CornerRadius = AppTheme.Radii.InputLarge,
-            InputFont = AppTheme.Typography.CreateFont(13f, FontStyle.Regular),
-            Dock = DockStyle.Fill,
-            Margin = new Padding(0, 4, 0, 0)
+            InputFont = AppTheme.Typography.CreateFont(12.5f, FontStyle.Regular),
+            Dock = DockStyle.Top,
+            Margin = new Padding(0, 28, 0, 0)
         };
 
         var forgotPanel = new Panel
         {
-            Dock = DockStyle.Fill,
-            BackColor = Color.Transparent
+            Dock = DockStyle.Top,
+            Height = 26,
+            BackColor = Color.Transparent,
+            Margin = new Padding(0, 14, 0, 0),
+            Padding = new Padding(0)
         };
         var lnkForgot = new LinkLabel
         {
             Text = "Forgot password?",
             AutoSize = true,
             Font = AppTheme.Typography.CreateFont(10.5f, FontStyle.Regular),
+            UseCompatibleTextRendering = true,
             LinkColor = AppTheme.Colors.PrimaryDeep,
             ActiveLinkColor = AppTheme.Colors.PrimaryFocus,
             LinkBehavior = LinkBehavior.HoverUnderline,
             Dock = DockStyle.Right,
-            TextAlign = ContentAlignment.MiddleRight
+            TextAlign = ContentAlignment.MiddleRight,
+            Margin = new Padding(0),
+            Padding = new Padding(0)
         };
         lnkForgot.LinkClicked += (_, _) => RunForgotPasswordFlow();
         forgotPanel.Controls.Add(lnkForgot);
 
-        var signInHost = new Panel
-        {
-            Dock = DockStyle.Fill,
-            Padding = new Padding(0, 12, 0, 0),
-            BackColor = Color.Transparent
-        };
         var btnSignIn = new AppButton
         {
             Variant = AppButtonVariant.LoginPrimary,
             Text = "Sign In",
-            Font = AppTheme.Typography.CreateFont(14f, FontStyle.Regular),
+            Font = AppTheme.Typography.CreateFont(13f, FontStyle.Bold),
             Dock = DockStyle.Top,
-            Height = 49
+            Height = 49,
+            Margin = new Padding(0, 28, 0, 0)
         };
         btnSignIn.Click += (_, _) => HandleSignIn();
-        signInHost.Controls.Add(btnSignIn);
 
         cardLayout.Controls.Add(lblWelcome, 0, 0);
         cardLayout.Controls.Add(lblSub, 0, 1);
         cardLayout.Controls.Add(_txtEmail, 0, 2);
         cardLayout.Controls.Add(_txtPassword, 0, 3);
         cardLayout.Controls.Add(forgotPanel, 0, 4);
-        cardLayout.Controls.Add(signInHost, 0, 5);
+        cardLayout.Controls.Add(btnSignIn, 0, 5);
 
-        card.Controls.Add(cardLayout);
-        rightHost.Controls.Add(card, 1, 1);
+        cardCenterHost.Controls.Add(cardLayout, 0, 1);
+        card.Controls.Add(cardCenterHost);
+        shadowHost.Controls.Add(card);
+        rightHost.Controls.Add(shadowHost, 1, 1);
 
         layout.Controls.Add(leftPanel, 0, 0);
         layout.Controls.Add(rightHost, 1, 0);
@@ -253,21 +327,25 @@ public class LoginForm : Form
         if (string.IsNullOrWhiteSpace(_txtEmail.Text))
         {
             _txtEmail.ErrorMessage = "Email Address is required.";
+            _txtEmail.Height = 76;
             valid = false;
         }
         else
         {
             _txtEmail.ErrorMessage = string.Empty;
+            _txtEmail.Height = 56;
         }
 
         if (string.IsNullOrWhiteSpace(_txtPassword.Text))
         {
             _txtPassword.ErrorMessage = "Password is required.";
+            _txtPassword.Height = 76;
             valid = false;
         }
         else
         {
             _txtPassword.ErrorMessage = string.Empty;
+            _txtPassword.Height = 56;
         }
 
         if (!valid)

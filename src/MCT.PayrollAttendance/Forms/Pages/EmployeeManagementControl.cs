@@ -110,7 +110,7 @@ public class EmployeeManagementControl : UserControl
         var filterBar = new TableLayoutPanel
         {
             Dock = DockStyle.Top,
-            Height = 48,
+            Height = 52,
             ColumnCount = 3,
             RowCount = 1,
             Padding = new Padding(0, 4, 0, 8),
@@ -162,14 +162,22 @@ public class EmployeeManagementControl : UserControl
             Font = AppTheme.Typography.CreateFont(10.5f, FontStyle.Regular)
         };
 
-        _grid.Columns.AddRange(
-            new DataGridViewTextBoxColumn { Name = "EmployeeId", HeaderText = "EMPLOYEE ID", FillWeight = 18 },
-            new DataGridViewTextBoxColumn { Name = "Employee", HeaderText = "EMPLOYEE", FillWeight = 42 },
-            new DataGridViewTextBoxColumn { Name = "Company", HeaderText = "COMPANY", FillWeight = 22 },
-            new DataGridViewTextBoxColumn { Name = "Status", HeaderText = "STATUS", FillWeight = 18 }
-        );
+        var colEmployee = new DataGridViewTextBoxColumn { Name = "Employee", HeaderText = "EMPLOYEE", FillWeight = 26 };
+        var colContact = new DataGridViewTextBoxColumn { Name = "Contact", HeaderText = "CONTACT", FillWeight = 16 };
+        var colCompany = new DataGridViewTextBoxColumn { Name = "Company", HeaderText = "COMPANY", FillWeight = 14 };
+        var colWorkingDays = new DataGridViewTextBoxColumn { Name = "WorkingDays", HeaderText = "WORKING DAYS", FillWeight = 24 };
+        var colStatus = new DataGridViewTextBoxColumn { Name = "Status", HeaderText = "STATUS", FillWeight = 12 };
+        var colAction = new DataGridViewTextBoxColumn { Name = "Action", HeaderText = "ACTION", FillWeight = 8 };
+        foreach (var col in new[] { colWorkingDays, colStatus, colAction })
+        {
+            col.HeaderCell.Style.Alignment = DataGridViewContentAlignment.MiddleCenter;
+            col.DefaultCellStyle.Alignment = DataGridViewContentAlignment.MiddleCenter;
+        }
+
+        _grid.Columns.AddRange(colEmployee, colContact, colCompany, colWorkingDays, colStatus, colAction);
 
         _grid.CellPainting += Grid_CellPainting;
+        _grid.CellClick += Grid_CellClick;
         _grid.CellDoubleClick += (_, e) =>
         {
             // Strict guard: only open modal on valid data rows (never header or empty background)
@@ -271,10 +279,12 @@ public class EmployeeManagementControl : UserControl
         foreach (var emp in pageRows)
         {
             int idx = _grid.Rows.Add(
-                emp.EmployeeId,
                 emp.FullName,
+                emp.Phone,
                 emp.Company,
-                emp.Status);
+                string.Empty,
+                emp.Status,
+                "⋮");
             _grid.Rows[idx].Tag = emp;
         }
 
@@ -283,6 +293,63 @@ public class EmployeeManagementControl : UserControl
         _emptyState.Visible = !hasRows;
 
         _pagination.SetPageInfo(pageRows.Count, _lastFiltered.Count, _currentPage, totalPages);
+    }
+
+    private void Grid_CellClick(object? sender, DataGridViewCellEventArgs e)
+    {
+        if (e.RowIndex < 0 || e.ColumnIndex < 0 || _grid.Rows[e.RowIndex].Tag is not EmployeeRecord emp)
+        {
+            return;
+        }
+
+        if (_grid.Columns[e.ColumnIndex].Name == "Action")
+        {
+            var menu = new ContextMenuStrip
+            {
+                Renderer = new MctMenuRenderer(),
+                ShowImageMargin = false,
+                BackColor = AppTheme.Colors.SurfaceWhite
+            };
+            menu.Items.Add("Edit", null, (_, _) => OpenEditEmployeeModal(emp));
+            menu.Items.Add("View", null, (_, _) => OpenDetailsHub(emp));
+            menu.Items.Add("Delete", null, (_, _) => DeleteEmployee(emp));
+            var cellRect = _grid.GetCellDisplayRectangle(e.ColumnIndex, e.RowIndex, false);
+            menu.Show(_grid, new Point(cellRect.Left, cellRect.Bottom));
+        }
+    }
+
+    private void OpenEditEmployeeModal(EmployeeRecord emp)
+    {
+        using var modal = new AddEmployeeModal(emp.EmployeeId, emp);
+        if (modal.ShowDialog(FindForm()) == DialogResult.OK && modal.CreatedEmployee is { } updated)
+        {
+            int index = _allEmployees.IndexOf(emp);
+            if (index >= 0)
+            {
+                _allEmployees[index] = updated;
+                RefreshSummaryCards();
+                BindRows();
+            }
+        }
+    }
+
+    private void DeleteEmployee(EmployeeRecord emp)
+    {
+        var confirm = MessageBox.Show(
+            FindForm(),
+            $"Are you sure you want to delete {emp.FullName}?",
+            "Delete Employee",
+            MessageBoxButtons.YesNo,
+            MessageBoxIcon.Warning);
+
+        if (confirm != DialogResult.Yes)
+        {
+            return;
+        }
+
+        _allEmployees.Remove(emp);
+        RefreshSummaryCards();
+        BindRows();
     }
 
     private void OpenDetailsHub(EmployeeRecord emp)
@@ -364,6 +431,31 @@ public class EmployeeManagementControl : UserControl
             e.Graphics.DrawString(emp.Email, subFont, mutedBrush, new RectangleF(avatarRect.Right + 10, e.CellBounds.Y + 34, Math.Max(40, e.CellBounds.Width - 62), 18), sfLeft);
             e.Handled = true;
         }
+        else if (colName == "WorkingDays")
+        {
+            string[] dayLetters = ["S", "M", "T", "W", "T", "F", "S"];
+            const int circleSize = 26;
+            const int gap = 6;
+            int totalWidth = dayLetters.Length * circleSize + (dayLetters.Length - 1) * gap;
+            int startX = e.CellBounds.X + Math.Max(6, (e.CellBounds.Width - totalWidth) / 2);
+            int y = e.CellBounds.Y + (e.CellBounds.Height - circleSize) / 2;
+
+            using var dayFont = AppTheme.Typography.CreateFont(9f, FontStyle.Bold);
+            using var activeBg = new SolidBrush(AppTheme.Colors.Primary);
+            using var activeFg = new SolidBrush(AppTheme.Colors.AccentChipText);
+            using var offBg = new SolidBrush(AppTheme.Colors.SurfaceOffDay);
+            using var offFg = new SolidBrush(AppTheme.Colors.TextMuted);
+
+            for (int i = 0; i < dayLetters.Length; i++)
+            {
+                bool active = i < emp.WorkingDays.Length && emp.WorkingDays[i];
+                var circleRect = new Rectangle(startX + i * (circleSize + gap), y, circleSize, circleSize);
+                e.Graphics.FillEllipse(active ? activeBg : offBg, circleRect);
+                e.Graphics.DrawString(dayLetters[i], dayFont, active ? activeFg : offFg, circleRect, sfCenter);
+            }
+
+            e.Handled = true;
+        }
         else if (colName == "Status")
         {
             (Color bg, Color fg) = emp.Status switch
@@ -373,7 +465,8 @@ public class EmployeeManagementControl : UserControl
                 _ => (AppTheme.Colors.StatusLateBg, AppTheme.Colors.StatusLateFg)
             };
 
-            var pillRect = new Rectangle(e.CellBounds.X + 6, e.CellBounds.Y + (e.CellBounds.Height - 24) / 2, Math.Min(90, e.CellBounds.Width - 12), 24);
+            int pillW = Math.Min(90, e.CellBounds.Width - 12);
+            var pillRect = new Rectangle(e.CellBounds.X + (e.CellBounds.Width - pillW) / 2, e.CellBounds.Y + (e.CellBounds.Height - 24) / 2, pillW, 24);
             using var path = AppTheme.CreateRoundedRectPath(pillRect, 12);
             using var bgBrush = new SolidBrush(bg);
             using var fgBrush = new SolidBrush(fg);
@@ -382,11 +475,21 @@ public class EmployeeManagementControl : UserControl
             e.Graphics.DrawString(emp.Status, font, fgBrush, pillRect, sfCenter);
             e.Handled = true;
         }
+        else if (colName == "Action")
+        {
+            using var dotBrush = new SolidBrush(AppTheme.Colors.TextSecondary);
+            int cx = e.CellBounds.X + e.CellBounds.Width / 2 - 2;
+            int cy = e.CellBounds.Y + e.CellBounds.Height / 2;
+            e.Graphics.FillEllipse(dotBrush, cx, cy - 7, 4, 4);
+            e.Graphics.FillEllipse(dotBrush, cx, cy - 2, 4, 4);
+            e.Graphics.FillEllipse(dotBrush, cx, cy + 3, 4, 4);
+            e.Handled = true;
+        }
         else
         {
             string val = e.FormattedValue?.ToString() ?? string.Empty;
-            using var font = AppTheme.Typography.CreateFont(10f, colName == "EmployeeId" ? FontStyle.Bold : FontStyle.Regular);
-            using var brush = new SolidBrush(colName == "EmployeeId" ? AppTheme.Colors.PrimaryDeep : AppTheme.Colors.TextPrimary);
+            using var font = AppTheme.Typography.CreateFont(10f, FontStyle.Regular);
+            using var brush = new SolidBrush(AppTheme.Colors.TextPrimary);
             e.Graphics.DrawString(val, font, brush, new RectangleF(e.CellBounds.X + 8, e.CellBounds.Y, Math.Max(20, e.CellBounds.Width - 16), e.CellBounds.Height), sfLeft);
             e.Handled = true;
         }

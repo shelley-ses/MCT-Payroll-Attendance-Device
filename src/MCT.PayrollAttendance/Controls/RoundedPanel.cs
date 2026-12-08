@@ -72,6 +72,11 @@ public class RoundedPanel : Panel
             return;
         }
 
+        if (_cornerRadius > 0 && Parent is not null && Parent.BackColor != Color.Transparent)
+        {
+            e.Graphics.Clear(Parent.BackColor);
+        }
+
         using var path = AppTheme.CreateRoundedRectPath(rect, _cornerRadius);
 
         if (_useBrandGradient)

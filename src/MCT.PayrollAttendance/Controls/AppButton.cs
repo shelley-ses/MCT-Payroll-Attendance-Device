@@ -1,5 +1,6 @@
 using System.ComponentModel;
 using System.Drawing.Drawing2D;
+using System.Drawing.Text;
 using MCT.PayrollAttendance.Configuration;
 
 namespace MCT.PayrollAttendance.Controls;
@@ -159,13 +160,16 @@ public class AppButton : Button
             pevent.Graphics.DrawPath(pen, path);
         }
 
-        TextRenderer.DrawText(
-            pevent.Graphics,
-            Text,
-            Font,
-            rect,
-            fg,
-            TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter | TextFormatFlags.EndEllipsis | TextFormatFlags.NoPrefix);
+        using var textBrush = new SolidBrush(fg);
+        using var sf = new StringFormat
+        {
+            Alignment = StringAlignment.Center,
+            LineAlignment = StringAlignment.Center,
+            Trimming = StringTrimming.EllipsisCharacter,
+            HotkeyPrefix = HotkeyPrefix.None
+        };
+        pevent.Graphics.TextRenderingHint = TextRenderingHint.ClearTypeGridFit;
+        pevent.Graphics.DrawString(Text, Font, textBrush, rect, sf);
     }
 
     private Color ResolveOpaqueParentColor()

@@ -136,8 +136,8 @@ public class AppTextBox : UserControl
     [DesignerSerializationVisibility(DesignerSerializationVisibility.Visible)]
     public bool UseSystemPasswordChar
     {
-        get => _innerTextBox.UseSystemPasswordChar;
-        set { _innerTextBox.UseSystemPasswordChar = value; _eyeToggle.Invalidate(); }
+        get => _innerTextBox.PasswordChar != '\0';
+        set { _innerTextBox.PasswordChar = value ? '\u2022' : '\0'; _eyeToggle.Invalidate(); }
     }
 
     [Category("Behavior")]
@@ -220,14 +220,14 @@ public class AppTextBox : UserControl
         }
 
         int top = BoxTop;
-        int leftPad = _leadingIcon == InputLeadingIcon.None ? 14 : 46;
-        int rightPad = _showPasswordToggle ? 44 : 14;
+        int leftPad = _leadingIcon == InputLeadingIcon.None ? 18 : 54;
+        int rightPad = _showPasswordToggle ? 52 : 18;
 
         int tbHeight = _innerTextBox.PreferredHeight;
         _innerTextBox.Location = new Point(leftPad, top + Math.Max(4, (_boxHeight - tbHeight) / 2));
         _innerTextBox.Width = Math.Max(40, Width - leftPad - rightPad);
 
-        _eyeToggle.Location = new Point(Width - 38, top + (_boxHeight - _eyeToggle.Height) / 2);
+        _eyeToggle.Location = new Point(Width - 42, top + (_boxHeight - _eyeToggle.Height) / 2);
         _lblError.Location = new Point(0, top + _boxHeight + 4);
     }
 
@@ -236,8 +236,8 @@ public class AppTextBox : UserControl
         base.OnPaint(e);
         e.Graphics.SmoothingMode = SmoothingMode.AntiAlias;
 
-        var boxRect = new Rectangle(0, BoxTop, Width - 1, _boxHeight);
-        if (boxRect.Width <= 0)
+        var boxRect = new Rectangle(1, BoxTop + 1, Width - 3, _boxHeight - 3);
+        if (boxRect.Width <= 0 || boxRect.Height <= 0)
         {
             return;
         }
@@ -263,7 +263,7 @@ public class AppTextBox : UserControl
     private void PaintLeadingIcon(Graphics g, Rectangle boxRect)
     {
         using var pen = new Pen(Color.FromArgb(82, 101, 117), 1.6f);
-        int cx = 16;
+        int cx = 20;
         int cy = boxRect.Y + (boxRect.Height - 16) / 2;
 
         if (_leadingIcon == InputLeadingIcon.Email)
@@ -290,7 +290,7 @@ public class AppTextBox : UserControl
         e.Graphics.DrawArc(pen, cx, cy, 20, 14, 10, 160);
         e.Graphics.DrawEllipse(pen, cx + 7, cy + 4, 6, 6);
 
-        if (!UseSystemPasswordChar)
+        if (UseSystemPasswordChar)
         {
             e.Graphics.DrawLine(pen, cx + 2, cy + 13, cx + 18, cy + 1);
         }

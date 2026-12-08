@@ -45,7 +45,7 @@ public class StyledDataGridView : DataGridView
 
     [Category("Appearance")]
     [DesignerSerializationVisibility(DesignerSerializationVisibility.Visible)]
-    public int RowDividerThickness { get; set; } = AppTheme.Spacing.RowDividerThickness;
+    public int RowDividerThickness { get; set; } = 1;
 
     [Category("Appearance")]
     [DesignerSerializationVisibility(DesignerSerializationVisibility.Visible)]
@@ -171,14 +171,17 @@ public class StyledDataGridView : DataGridView
     {
         base.OnPaint(e);
 
-        // Clean any 1px system border/seam artifacts on header edges, column seams, and left edge
+        // Clean any 1px system border/seam artifacts on all outer edges and column seams
         using var headerBrush = new SolidBrush(HeaderBackColor);
         using var bodyBrush = new SolidBrush(BackgroundColor);
 
         e.Graphics.FillRectangle(headerBrush, 0, 0, Width, 1);
         e.Graphics.FillRectangle(headerBrush, 0, 0, 1, ColumnHeadersHeight);
+        e.Graphics.FillRectangle(headerBrush, Width - 1, 0, 1, ColumnHeadersHeight);
         e.Graphics.FillRectangle(headerBrush, 0, ColumnHeadersHeight - 1, Width, 1);
         e.Graphics.FillRectangle(bodyBrush, 0, ColumnHeadersHeight, 1, Math.Max(0, Height - ColumnHeadersHeight));
+        e.Graphics.FillRectangle(bodyBrush, Width - 1, ColumnHeadersHeight, 1, Math.Max(0, Height - ColumnHeadersHeight));
+        e.Graphics.FillRectangle(bodyBrush, 0, Height - 1, Width, 1);
 
         int x = 0;
         foreach (DataGridViewColumn col in Columns)

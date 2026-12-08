@@ -1,3 +1,5 @@
+using System.ComponentModel;
+using System.Drawing.Drawing2D;
 using MCT.PayrollAttendance.Configuration;
 using MCT.PayrollAttendance.Controls;
 using MCT.PayrollAttendance.Models;
@@ -14,23 +16,25 @@ public class AddEmployeeModal : BaseModalForm
     private readonly AppTextBox _txtEmail;
     private readonly AppTextBox _txtPhone;
     private readonly AppTextBox _txtSalary;
-    private readonly ComboBox _cmbCompany;
-    private readonly ComboBox _cmbDepartment;
-    private readonly ComboBox _cmbEmploymentType;
-    private readonly ComboBox _cmbStatus;
+    private readonly RoundedDropdown _cmbCompany;
+    private readonly RoundedDropdown _cmbDepartment;
+    private readonly RoundedDropdown _cmbEmploymentType;
+    private readonly RoundedDropdown _cmbStatus;
     private readonly DateTimePicker _dtpDateHired;
     private readonly string _nextEmployeeId;
+    private readonly EmployeeRecord? _existingEmployee;
 
     public EmployeeRecord? CreatedEmployee { get; private set; }
 
-    public AddEmployeeModal(string nextEmployeeId)
+    public AddEmployeeModal(string nextEmployeeId, EmployeeRecord? existingEmployee = null)
     {
-        _nextEmployeeId = nextEmployeeId;
+        _nextEmployeeId = existingEmployee?.EmployeeId ?? nextEmployeeId;
+        _existingEmployee = existingEmployee;
         Size = new Size(640, 700);
         MinimumSize = new Size(540, 540);
-        BackColor = AppTheme.Colors.SurfaceWhite;
+        BackColor = AppTheme.Colors.SurfaceModal;
 
-        var header = BuildUnifiedHeader("Add Employee", asBadge: false);
+        var header = BuildUnifiedHeader(existingEmployee is null ? "Add Employee" : "Edit Employee", asBadge: false);
 
         var btnCancel = new AppButton
         {
@@ -59,7 +63,7 @@ public class AddEmployeeModal : BaseModalForm
         {
             Dock = DockStyle.Fill,
             AutoScroll = true,
-            BackColor = AppTheme.Colors.SurfaceWhite,
+            BackColor = AppTheme.Colors.SurfaceModal,
             Padding = new Padding(24, 16, 24, 16)
         };
 
@@ -68,7 +72,7 @@ public class AddEmployeeModal : BaseModalForm
             Dock = DockStyle.Top,
             AutoSize = true,
             ColumnCount = 2,
-            BackColor = AppTheme.Colors.SurfaceWhite
+            BackColor = AppTheme.Colors.SurfaceModal
         };
         grid.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 50f));
         grid.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 50f));
@@ -91,6 +95,17 @@ public class AddEmployeeModal : BaseModalForm
             Dock = DockStyle.Fill,
             Value = DateTime.Today
         };
+        var dateWrap = new RoundedPanel
+        {
+            Dock = DockStyle.Top,
+            Height = 40,
+            CornerRadius = AppTheme.Radii.InputLarge,
+            BackColor = AppTheme.Colors.SurfaceModal,
+            BorderColor = AppTheme.Colors.BorderModal,
+            BorderThickness = 1f,
+            Padding = new Padding(10, 7, 10, 5)
+        };
+        dateWrap.Controls.Add(_dtpDateHired);
 
         grid.Controls.Add(_txtFullName, 0, 0);
         grid.Controls.Add(_txtPosition, 1, 0);
@@ -101,54 +116,55 @@ public class AddEmployeeModal : BaseModalForm
         grid.Controls.Add(WrapLabeled("Employment Type", _cmbEmploymentType), 0, 3);
         grid.Controls.Add(WrapLabeled("Status", _cmbStatus), 1, 3);
         grid.Controls.Add(_txtSalary, 0, 4);
-        grid.Controls.Add(WrapLabeled("Date Hired", _dtpDateHired), 1, 4);
+        grid.Controls.Add(WrapLabeled("Date Hired", dateWrap), 1, 4);
 
         body.Controls.Add(grid);
 
         Controls.Add(body);
         Controls.Add(footer);
         Controls.Add(header);
+
+        if (existingEmployee is not null)
+        {
+            _txtFullName.Text = existingEmployee.FullName;
+            _txtPosition.Text = existingEmployee.Position;
+            _txtEmail.Text = existingEmployee.Email;
+            _txtPhone.Text = existingEmployee.Phone;
+            _txtSalary.Text = existingEmployee.BasicSalary.ToString("0");
+            _cmbCompany.SelectedItem = existingEmployee.Company;
+            _cmbDepartment.SelectedItem = existingEmployee.Department;
+            _cmbEmploymentType.SelectedItem = existingEmployee.EmploymentType;
+            _cmbStatus.SelectedItem = existingEmployee.Status;
+            _dtpDateHired.Value = existingEmployee.DateHired;
+        }
     }
 
     private static AppTextBox CreateField(string label, string placeholder) => new()
     {
         LabelText = label,
         PlaceholderText = placeholder,
+        BoxFillColor = AppTheme.Colors.SurfaceModal,
+        DefaultBorderColor = AppTheme.Colors.BorderModal,
+        CornerRadius = AppTheme.Radii.InputLarge,
         Dock = DockStyle.Fill,
         Height = 76,
         Margin = new Padding(6, 4, 6, 4)
     };
 
-    private static ComboBox CreateDropdown(string[] items)
-    {
-        var cmb = new ComboBox
-        {
-            DropDownStyle = ComboBoxStyle.DropDownList,
-            Font = AppTheme.Typography.Body(),
-            BackColor = AppTheme.Colors.SurfaceWhite,
-            ForeColor = AppTheme.Colors.TextDark,
-            Dock = DockStyle.Fill
-        };
-        cmb.Items.AddRange(items);
-        if (cmb.Items.Count > 0)
-        {
-            cmb.SelectedIndex = 0;
-        }
-        return cmb;
-    }
+    private static RoundedDropdown CreateDropdown(string[] items) => new(items);
 
     private static Control WrapLabeled(string label, Control input)
     {
         var panel = new TableLayoutPanel
         {
             Dock = DockStyle.Fill,
-            Height = 72,
+            Height = 76,
             ColumnCount = 1,
             RowCount = 2,
             Margin = new Padding(6, 4, 6, 4),
             BackColor = Color.Transparent
         };
-        panel.RowStyles.Add(new RowStyle(SizeType.Absolute, 22f));
+        panel.RowStyles.Add(new RowStyle(SizeType.Absolute, 20f));
         panel.RowStyles.Add(new RowStyle(SizeType.Percent, 100f));
 
         panel.Controls.Add(new Label
@@ -216,19 +232,101 @@ public class AddEmployeeModal : BaseModalForm
             EmployeeId: _nextEmployeeId,
             Initials: EmployeeDirectoryService.ComputeInitials(name),
             FullName: name,
-            Company: _cmbCompany.SelectedItem?.ToString() ?? "MCT Hotel",
-            Department: _cmbDepartment.SelectedItem?.ToString() ?? "Operations",
+            Company: _cmbCompany.SelectedItem,
+            Department: _cmbDepartment.SelectedItem,
             Position: _txtPosition.Text.Trim(),
-            EmploymentType: _cmbEmploymentType.SelectedItem?.ToString() ?? "Regular",
-            Status: _cmbStatus.SelectedItem?.ToString() ?? "Active",
+            EmploymentType: _cmbEmploymentType.SelectedItem,
+            Status: _cmbStatus.SelectedItem,
             DateHired: _dtpDateHired.Value.Date,
             Email: _txtEmail.Text.Trim(),
             Phone: string.IsNullOrWhiteSpace(_txtPhone.Text) ? "209 555-0100" : _txtPhone.Text.Trim(),
             BasicSalary: salary,
-            Allowances: 3000m,
-            WorkingDays: [false, true, true, true, true, true, false]);
+            Allowances: _existingEmployee?.Allowances ?? 3000m,
+            WorkingDays: _existingEmployee?.WorkingDays ?? [false, true, true, true, true, true, false]);
 
         DialogResult = DialogResult.OK;
         Close();
+    }
+
+    private sealed class RoundedDropdown : RoundedPanel
+    {
+        private readonly ContextMenuStrip _menu;
+        private string _selectedItem;
+
+        public RoundedDropdown(string[] items)
+        {
+            Dock = DockStyle.Top;
+            Height = 40;
+            CornerRadius = AppTheme.Radii.InputLarge;
+            BackColor = AppTheme.Colors.SurfaceModal;
+            BorderColor = AppTheme.Colors.BorderModal;
+            BorderThickness = 1f;
+            Cursor = Cursors.Hand;
+
+            _selectedItem = items.Length > 0 ? items[0] : string.Empty;
+            _menu = new ContextMenuStrip
+            {
+                Renderer = new MctMenuRenderer(),
+                ShowImageMargin = false,
+                BackColor = AppTheme.Colors.SurfaceWhite,
+                Font = AppTheme.Typography.Body()
+            };
+
+            foreach (string item in items)
+            {
+                var menuItem = new ToolStripMenuItem(item);
+                menuItem.Click += (_, _) => SelectedItem = item;
+                _menu.Items.Add(menuItem);
+            }
+
+            _menu.Opened += (_, _) =>
+            {
+                BorderColor = AppTheme.Colors.PrimaryFocus;
+                BorderThickness = 2f;
+            };
+            _menu.Closed += (_, _) =>
+            {
+                BorderColor = AppTheme.Colors.BorderModal;
+                BorderThickness = 1f;
+            };
+
+            Click += (_, _) => _menu.Show(this, new Point(0, Height + 4));
+        }
+
+        [DesignerSerializationVisibility(DesignerSerializationVisibility.Hidden)]
+        public string SelectedItem
+        {
+            get => _selectedItem;
+            set
+            {
+                _selectedItem = value ?? string.Empty;
+                Invalidate();
+            }
+        }
+
+        protected override void OnPaint(PaintEventArgs e)
+        {
+            base.OnPaint(e);
+            e.Graphics.SmoothingMode = SmoothingMode.AntiAlias;
+
+            var textRect = new Rectangle(12, 0, Math.Max(20, Width - 40), Height);
+            TextRenderer.DrawText(
+                e.Graphics,
+                _selectedItem,
+                AppTheme.Typography.Body(),
+                textRect,
+                AppTheme.Colors.TextDark,
+                TextFormatFlags.Left | TextFormatFlags.VerticalCenter | TextFormatFlags.EndEllipsis | TextFormatFlags.NoPrefix);
+
+            using var pen = new Pen(AppTheme.Colors.TextSecondary, 1.5f)
+            {
+                StartCap = LineCap.Round,
+                EndCap = LineCap.Round,
+                LineJoin = LineJoin.Round
+            };
+            int cx = Width - 20;
+            int cy = Height / 2 - 2;
+            e.Graphics.DrawLines(pen, [new Point(cx - 4, cy), new Point(cx, cy + 4), new Point(cx + 4, cy)]);
+        }
     }
 }
