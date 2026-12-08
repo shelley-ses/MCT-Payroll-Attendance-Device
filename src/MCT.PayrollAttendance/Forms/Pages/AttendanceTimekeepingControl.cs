@@ -120,22 +120,21 @@ public class AttendanceTimekeepingControl : UserControl
             Font = AppTheme.Typography.CreateFont(10.5f, FontStyle.Regular)
         };
 
-        var colName = new DataGridViewTextBoxColumn { Name = "Name", HeaderText = "NAME", FillWeight = 20 };
-        var colDate = new DataGridViewTextBoxColumn { Name = "StartDate", HeaderText = "START DATE", FillWeight = 11 };
-        var colClockAm = new DataGridViewTextBoxColumn { Name = "ClockWindowAm", HeaderText = "CLOCK IN - CLOCK OUT (AM)", FillWeight = 16 };
-        var colClockPm = new DataGridViewTextBoxColumn { Name = "ClockWindowPm", HeaderText = "CLOCK IN - CLOCK OUT (PM)", FillWeight = 16 };
+        var colName = new DataGridViewTextBoxColumn { Name = "Name", HeaderText = "NAME", FillWeight = 21 };
+        var colDate = new DataGridViewTextBoxColumn { Name = "StartDate", HeaderText = "START DATE", FillWeight = 12 };
+        var colClockAm = new DataGridViewTextBoxColumn { Name = "ClockWindowAm", HeaderText = "CLOCK IN - CLOCK OUT (AM)", FillWeight = 17 };
+        var colClockPm = new DataGridViewTextBoxColumn { Name = "ClockWindowPm", HeaderText = "CLOCK IN - CLOCK OUT (PM)", FillWeight = 17 };
         var colOvertime = new DataGridViewTextBoxColumn { Name = "Overtime", HeaderText = "OVERTIME", FillWeight = 10 };
-        var colLocation = new DataGridViewTextBoxColumn { Name = "Location", HeaderText = "LOCATION", FillWeight = 13 };
+        var colLocation = new DataGridViewTextBoxColumn { Name = "Location", HeaderText = "LOCATION", FillWeight = 14 };
         var colStatus = new DataGridViewTextBoxColumn { Name = "Status", HeaderText = "STATUS", FillWeight = 9 };
-        var colAction = new DataGridViewTextBoxColumn { Name = "Action", HeaderText = "ACTION", FillWeight = 5 };
-        foreach (var col in new[] { colDate, colClockAm, colClockPm, colOvertime, colLocation, colStatus, colAction })
+        foreach (var col in new[] { colDate, colClockAm, colClockPm, colOvertime, colLocation, colStatus })
         {
             col.HeaderCell.Style.Alignment = DataGridViewContentAlignment.MiddleCenter;
             col.DefaultCellStyle.Alignment = DataGridViewContentAlignment.MiddleCenter;
         }
         _grid.HandleCreated += (_, _) => _grid.ClearSelection();
 
-        _grid.Columns.AddRange(colName, colDate, colClockAm, colClockPm, colOvertime, colLocation, colStatus, colAction);
+        _grid.Columns.AddRange(colName, colDate, colClockAm, colClockPm, colOvertime, colLocation, colStatus);
         _grid.CellPainting += Grid_CellPainting;
         _grid.CellClick += Grid_CellClick;
         _grid.CellDoubleClick += (_, e) =>
@@ -192,23 +191,17 @@ public class AttendanceTimekeepingControl : UserControl
             return;
         }
 
-        if (_grid.Columns[e.ColumnIndex].Name == "Action")
-        {
-            var menu = new ContextMenuStrip
-            {
-                Renderer = new MctMenuRenderer(),
-                ShowImageMargin = false,
-                BackColor = AppTheme.Colors.SurfaceWhite
-            };
-            menu.Items.Add("View Employee Profile", null, (_, _) => OpenViewDetails(rec));
-            var cellRect = _grid.GetCellDisplayRectangle(e.ColumnIndex, e.RowIndex, false);
-            menu.Show(_grid, new Point(cellRect.Left, cellRect.Bottom));
-        }
+        OpenViewDetails(rec);
     }
 
     private void OpenViewDetails(AttendanceRow rec)
     {
-        using var modal = new ViewDetailsModal(rec.Initials, rec.Name, rec.Company);
+        var emp = Models.EmployeeDirectoryService.CreateDefaultEmployees()
+            .FirstOrDefault(e => e.FullName.Equals(rec.Name, StringComparison.OrdinalIgnoreCase));
+
+        using var modal = emp is not null
+            ? new ViewDetailsModal(emp.Initials, emp.FullName, emp.Company, emp.Email, emp.Phone, $"₱{emp.BasicSalary:N0}", emp.WorkingDays)
+            : new ViewDetailsModal(rec.Initials, rec.Name, rec.Company);
         modal.ShowDialog(FindForm());
     }
 
@@ -231,7 +224,7 @@ public class AttendanceTimekeepingControl : UserControl
         _grid.Rows.Clear();
         foreach (var rec in pageRows)
         {
-            int idx = _grid.Rows.Add(rec.Name, rec.StartDate, rec.ClockWindowAm, rec.ClockWindowPm, rec.Overtime, rec.Location, rec.Status, "⋮");
+            int idx = _grid.Rows.Add(rec.Name, rec.StartDate, rec.ClockWindowAm, rec.ClockWindowPm, rec.Overtime, rec.Location, rec.Status);
             _grid.Rows[idx].Tag = rec;
         }
 
@@ -305,17 +298,6 @@ public class AttendanceTimekeepingControl : UserControl
             using var font = AppTheme.Typography.CreateFont(10f, FontStyle.Bold);
             e.Graphics.FillPath(brush, path);
             e.Graphics.DrawString(rec.Status, font, fgBrush, pillRect, sfCenter);
-            e.Handled = true;
-        }
-        else if (colName == "Action")
-        {
-            using var dotBrush = new SolidBrush(AppTheme.Colors.TextSecondary);
-            float dotSize = 3.5f;
-            float cx = e.CellBounds.X + (e.CellBounds.Width - dotSize) / 2f;
-            float cy = e.CellBounds.Y + e.CellBounds.Height / 2f;
-            e.Graphics.FillEllipse(dotBrush, cx, cy - 7f, dotSize, dotSize);
-            e.Graphics.FillEllipse(dotBrush, cx, cy - 1.75f, dotSize, dotSize);
-            e.Graphics.FillEllipse(dotBrush, cx, cy + 3.5f, dotSize, dotSize);
             e.Handled = true;
         }
         else

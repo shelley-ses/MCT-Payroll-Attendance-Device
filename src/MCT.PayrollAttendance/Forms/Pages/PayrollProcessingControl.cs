@@ -20,6 +20,7 @@ public class PayrollProcessingControl : UserControl
         public decimal Deductions { get; init; }
         public decimal NetPay { get; init; }
         public string Status { get; set; } = "Calculated";
+        public bool IsSelected { get; set; }
     }
 
     private readonly List<PayrollItem> _items;
@@ -84,12 +85,12 @@ public class PayrollProcessingControl : UserControl
         var btnExport = new AppButton
         {
             Variant = AppButtonVariant.SecondaryOutline,
-            Text = "Export Payroll",
-            Size = new Size(136, 36),
+            Text = "Export Payroll ▾",
+            Size = new Size(156, 36),
             Font = AppTheme.Typography.CreateFont(10f, FontStyle.Bold),
             Margin = new Padding(0, 0, 10, 0)
         };
-        btnExport.Click += (_, _) => ExportCsv();
+        btnExport.Click += (_, _) => ShowExportMenu(btnExport);
 
         var btnCalculate = new AppButton
         {
@@ -190,16 +191,34 @@ public class PayrollProcessingControl : UserControl
         };
         _grid.HandleCreated += (_, _) => _grid.ClearSelection();
 
-        _grid.Columns.Add(new DataGridViewTextBoxColumn { Name = "Employee", HeaderText = "EMPLOYEE", FillWeight = 24 });
-        _grid.Columns.Add(new DataGridViewTextBoxColumn { Name = "Company", HeaderText = "COMPANY", FillWeight = 14 });
+        _grid.Columns.Add(new DataGridViewCheckBoxColumn { Name = "Select", HeaderText = string.Empty, FillWeight = 5 });
+        _grid.Columns.Add(new DataGridViewTextBoxColumn { Name = "Employee", HeaderText = "EMPLOYEE", FillWeight = 22 });
+        _grid.Columns.Add(new DataGridViewTextBoxColumn { Name = "Company", HeaderText = "COMPANY", FillWeight = 13 });
         _grid.Columns.Add(new DataGridViewTextBoxColumn { Name = "Basic", HeaderText = "BASIC + ALLOW.", FillWeight = 16 });
-        _grid.Columns.Add(new DataGridViewTextBoxColumn { Name = "Gross", HeaderText = "GROSS PAY", FillWeight = 14 });
-        _grid.Columns.Add(new DataGridViewTextBoxColumn { Name = "Deductions", HeaderText = "DEDUCTIONS", FillWeight = 14 });
-        _grid.Columns.Add(new DataGridViewTextBoxColumn { Name = "Net", HeaderText = "NET PAY", FillWeight = 14 });
-        var colStatus = new DataGridViewTextBoxColumn { Name = "Status", HeaderText = "STATUS", FillWeight = 12 };
+        _grid.Columns.Add(new DataGridViewTextBoxColumn { Name = "Gross", HeaderText = "GROSS PAY", FillWeight = 13 });
+        _grid.Columns.Add(new DataGridViewTextBoxColumn { Name = "Deductions", HeaderText = "DEDUCTIONS", FillWeight = 13 });
+        _grid.Columns.Add(new DataGridViewTextBoxColumn { Name = "Net", HeaderText = "NET PAY", FillWeight = 13 });
+        var colStatus = new DataGridViewTextBoxColumn { Name = "Status", HeaderText = "STATUS", FillWeight = 11 };
         colStatus.DefaultCellStyle.Alignment = DataGridViewContentAlignment.MiddleCenter;
         _grid.Columns.Add(colStatus);
 
+        _grid.HeaderCheckboxChanged += (_, checkedAll) =>
+        {
+            foreach (var item in GetFiltered())
+            {
+                item.IsSelected = checkedAll;
+            }
+            BindRows();
+        };
+        _grid.CellClick += (_, e) =>
+        {
+            if (e.RowIndex >= 0 && e.ColumnIndex >= 0 && _grid.Columns[e.ColumnIndex].Name == "Select" && _grid.Rows[e.RowIndex].Tag is PayrollItem item)
+            {
+                item.IsSelected = !item.IsSelected;
+                _grid.Rows[e.RowIndex].Cells[e.ColumnIndex].Value = item.IsSelected;
+                _grid.InvalidateCell(e.ColumnIndex, e.RowIndex);
+            }
+        };
         _grid.CellPainting += Grid_CellPainting;
 
         _emptyState = new EmptyState
@@ -272,6 +291,7 @@ public class PayrollProcessingControl : UserControl
         foreach (var item in pageRows)
         {
             int idx = _grid.Rows.Add(
+                item.IsSelected,
                 item.Employee.FullName,
                 item.Employee.Company,
                 $"₱{item.Employee.BasicSalary:N0} + ₱{item.Employee.Allowances:N0}",
@@ -336,8 +356,38 @@ public class PayrollProcessingControl : UserControl
         }
     }
 
+    private List<PayrollItem> GetExportTargets()
+    {
+        var filtered = GetFiltered();
+        var selected = filtered.Where(i => i.IsSelected).ToList();
+        return selected.Count > 0 ? selected : filtered;
+    }
+
+    private void ShowExportMenu(Control anchor)
+    {
+        var menu = new ContextMenuStrip
+        {
+            Renderer = new MctMenuRenderer(),
+            ShowImageMargin = false,
+            BackColor = AppTheme.Colors.SurfaceWhite,
+            MinimumSize = new Size(anchor.Width, 0),
+            MaximumSize = new Size(anchor.Width, 200)
+        };
+
+        var csvItem = new ToolStripMenuItem("Export as CSV (.csv)") { AutoSize = false, Size = new Size(anchor.Width - 2, 34) };
+        csvItem.Click += (_, _) => ExportCsv();
+
+        var pdfItem = new ToolStripMenuItem("Export as PDF (.pdf)") { AutoSize = false, Size = new Size(anchor.Width - 2, 34) };
+        pdfItem.Click += (_, _) => ExportPdf();
+
+        menu.Items.Add(csvItem);
+        menu.Items.Add(pdfItem);
+        menu.Show(anchor, new Point(0, anchor.Height + 4));
+    }
+
     private void ExportCsv()
     {
+        var targets = GetExportTargets();
         using var sfd = new SaveFileDialog
         {
             Filter = "CSV files (*.csv)|*.csv",
@@ -347,11 +397,108 @@ public class PayrollProcessingControl : UserControl
 
         var sb = new StringBuilder();
         sb.AppendLine("EmployeeId,FullName,Company,BasicSalary,Allowances,GrossPay,Deductions,NetPay,Status");
-        foreach (var item in GetFiltered())
+        foreach (var item in targets)
         {
             sb.AppendLine($"\"{item.Employee.EmployeeId}\",\"{item.Employee.FullName}\",\"{item.Employee.Company}\",{item.Employee.BasicSalary},{item.Employee.Allowances},{item.GrossPay},{item.Deductions},{item.NetPay},\"{item.Status}\"");
         }
         File.WriteAllText(sfd.FileName, sb.ToString(), Encoding.UTF8);
-        MessageBox.Show(FindForm(), "Payroll summary exported successfully.", "Export Complete", MessageBoxButtons.OK, MessageBoxIcon.Information);
+        MessageBox.Show(FindForm(), $"Exported {targets.Count} payroll record(s) to CSV.", "Export Complete", MessageBoxButtons.OK, MessageBoxIcon.Information);
+    }
+
+    private void ExportPdf()
+    {
+        var targets = GetExportTargets();
+        using var sfd = new SaveFileDialog
+        {
+            Filter = "PDF files (*.pdf)|*.pdf",
+            FileName = $"MCT_Payroll_{DateTime.Now:yyyyMMdd}.pdf"
+        };
+        if (sfd.ShowDialog(FindForm()) != DialogResult.OK) return;
+
+        WritePayrollPdf(sfd.FileName, targets);
+        MessageBox.Show(FindForm(), $"Exported {targets.Count} payroll record(s) to PDF.", "Export Complete", MessageBoxButtons.OK, MessageBoxIcon.Information);
+    }
+
+    private static void WritePayrollPdf(string path, IReadOnlyList<PayrollItem> rows)
+    {
+        static string Esc(string value) => value
+            .Replace("\\", "\\\\", StringComparison.Ordinal)
+            .Replace("(", "\\(", StringComparison.Ordinal)
+            .Replace(")", "\\)", StringComparison.Ordinal);
+
+        var pages = new List<string>();
+        const int rowsPerPage = 30;
+        int totalPages = Math.Max(1, (int)Math.Ceiling(rows.Count / (double)rowsPerPage));
+
+        for (int p = 0; p < totalPages; p++)
+        {
+            var sb = new StringBuilder();
+            sb.AppendLine("BT");
+            sb.AppendLine("/F2 16 Tf 40 755 Td (MCT Payroll Attendance - Payroll Summary) Tj");
+            sb.AppendLine($"/F1 9 Tf 0 -16 Td (Generated {DateTime.Now:yyyy-MM-dd HH:mm} | Records: {rows.Count} | Page {p + 1} of {totalPages}) Tj");
+            sb.AppendLine("/F2 9 Tf 0 -24 Td (Employee) Tj 150 0 Td (Company) Tj 85 0 Td (Gross Pay) Tj 85 0 Td (Deductions) Tj 85 0 Td (Net Pay) Tj 75 0 Td (Status) Tj");
+            sb.AppendLine("ET");
+            sb.AppendLine("0.85 w 40 708 m 555 708 l S");
+
+            sb.AppendLine("BT /F1 9 Tf 40 692 Td");
+            foreach (var item in rows.Skip(p * rowsPerPage).Take(rowsPerPage))
+            {
+                string name = Esc(item.Employee.FullName.Length > 24 ? item.Employee.FullName[..24] : item.Employee.FullName);
+                string comp = Esc(item.Employee.Company);
+                string gross = Esc($"PHP {item.GrossPay:N2}");
+                string ded = Esc($"PHP {item.Deductions:N2}");
+                string net = Esc($"PHP {item.NetPay:N2}");
+                string status = Esc(item.Status);
+                sb.AppendLine($"({name}) Tj 150 0 Td ({comp}) Tj 85 0 Td ({gross}) Tj 85 0 Td ({ded}) Tj 85 0 Td ({net}) Tj 75 0 Td ({status}) Tj");
+                sb.AppendLine("-480 -18 Td");
+            }
+            sb.AppendLine("ET");
+            pages.Add(sb.ToString());
+        }
+
+        using var fs = new FileStream(path, FileMode.Create, FileAccess.Write);
+        using var writer = new StreamWriter(fs, Encoding.ASCII);
+        var offsets = new List<long>();
+
+        void WriteObj(int id, string body)
+        {
+            writer.Flush();
+            offsets.Add(fs.Position);
+            writer.Write($"{id} 0 obj\n{body}\nendobj\n");
+        }
+
+        writer.Write("%PDF-1.4\n");
+        WriteObj(1, "<< /Type /Catalog /Pages 2 0 R >>");
+
+        var pageIds = new List<int>();
+        int nextId = 5;
+        for (int i = 0; i < pages.Count; i++)
+        {
+            pageIds.Add(nextId);
+            nextId += 2;
+        }
+
+        string kids = string.Join(" ", pageIds.Select(id => $"{id} 0 R"));
+        WriteObj(2, $"<< /Type /Pages /Kids [{kids}] /Count {pages.Count} >>");
+        WriteObj(3, "<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>");
+        WriteObj(4, "<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold >>");
+
+        for (int i = 0; i < pages.Count; i++)
+        {
+            int pageId = pageIds[i];
+            int contentId = pageId + 1;
+            string stream = pages[i];
+            WriteObj(pageId, $"<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 792] /Resources << /Font << /F1 3 0 R /F2 4 0 R >> >> /Contents {contentId} 0 R >>");
+            WriteObj(contentId, $"<< /Length {Encoding.ASCII.GetByteCount(stream)} >>\nstream\n{stream}endstream");
+        }
+
+        writer.Flush();
+        long xrefPos = fs.Position;
+        writer.Write($"xref\n0 {offsets.Count + 1}\n0000000000 65535 f \n");
+        foreach (long off in offsets)
+        {
+            writer.Write($"{off:D10} 00000 n \n");
+        }
+        writer.Write($"trailer\n<< /Size {offsets.Count + 1} /Root 1 0 R >>\nstartxref\n{xrefPos}\n%%EOF");
     }
 }
