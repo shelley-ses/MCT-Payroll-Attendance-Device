@@ -1,3 +1,4 @@
+using System.ComponentModel;
 using System.Drawing.Drawing2D;
 using System.Drawing.Imaging;
 using MCT.PayrollAttendance.Configuration;
@@ -14,15 +15,56 @@ public class BaseModalForm : Form
     private Bitmap? _blurredBitmap;
     private Panel? _unifiedHeader;
     private Panel? _unifiedFooter;
+    private int _cornerRadius = AppTheme.Radii.Modal;
 
     public BaseModalForm()
     {
         FormBorderStyle = FormBorderStyle.None;
         StartPosition = FormStartPosition.CenterParent;
+        AutoScaleMode = AutoScaleMode.Dpi;
+        AutoScaleDimensions = new SizeF(96F, 96F);
         ShowInTaskbar = false;
         DoubleBuffered = true;
-        BackColor = AppTheme.Colors.SurfaceWhite;
+        BackColor = AppTheme.Colors.SurfaceModal;
         KeyPreview = true;
+    }
+
+    [Category("Appearance")]
+    [DesignerSerializationVisibility(DesignerSerializationVisibility.Visible)]
+    public int CornerRadius
+    {
+        get => _cornerRadius;
+        set
+        {
+            _cornerRadius = Math.Max(0, value);
+            UpdateModalRegion();
+            Invalidate(true);
+        }
+    }
+
+    protected override void OnSizeChanged(EventArgs e)
+    {
+        base.OnSizeChanged(e);
+        UpdateModalRegion();
+    }
+
+    private void UpdateModalRegion()
+    {
+        if (Width <= 0 || Height <= 0)
+        {
+            return;
+        }
+
+        if (_cornerRadius <= 0)
+        {
+            Region = null;
+            return;
+        }
+
+        using var path = AppTheme.CreateRoundedRectPath(new Rectangle(0, 0, Width, Height), _cornerRadius);
+        var oldRegion = Region;
+        Region = new Region(path);
+        oldRegion?.Dispose();
     }
 
     protected Panel BuildUnifiedHeader(string title, bool asBadge = false)
@@ -36,46 +78,49 @@ public class BaseModalForm : Form
         {
             Dock = DockStyle.Top,
             Height = 64,
-            BackColor = AppTheme.Colors.SurfaceWhite,
+            BackColor = AppTheme.Colors.SurfaceModal,
             Padding = new Padding(24, 0, 18, 0)
         };
         _unifiedHeader.Paint += (_, e) =>
         {
-            using var pen = new Pen(AppTheme.Colors.Divider, 1f);
-            e.Graphics.DrawLine(pen, 0, _unifiedHeader.Height - 1, _unifiedHeader.Width, _unifiedHeader.Height - 1);
+            e.Graphics.SmoothingMode = SmoothingMode.AntiAlias;
+            using var dividerPen = new Pen(AppTheme.Colors.BorderModal, 1f);
+            e.Graphics.DrawLine(dividerPen, 0, _unifiedHeader.Height - 1, _unifiedHeader.Width, _unifiedHeader.Height - 1);
+
+            if (_cornerRadius > 0)
+            {
+                int d = _cornerRadius * 2;
+                using var borderPen = new Pen(AppTheme.Colors.BorderModal, 1f);
+                e.Graphics.DrawArc(borderPen, 0, 0, d, d, 180, 90);
+                e.Graphics.DrawLine(borderPen, _cornerRadius, 0, _unifiedHeader.Width - 1 - _cornerRadius, 0);
+                e.Graphics.DrawArc(borderPen, _unifiedHeader.Width - 1 - d, 0, d, d, 270, 90);
+                e.Graphics.DrawLine(borderPen, 0, _cornerRadius, 0, _unifiedHeader.Height);
+                e.Graphics.DrawLine(borderPen, _unifiedHeader.Width - 1, _cornerRadius, _unifiedHeader.Width - 1, _unifiedHeader.Height);
+            }
         };
 
         if (asBadge)
         {
-            var pill = new RoundedPanel
-            {
-                Location = new Point(24, 18),
-                Size = new Size(210, 28),
-                CornerRadius = AppTheme.Radii.Chip,
-                BackColor = AppTheme.Colors.SurfaceMuted,
-                BorderThickness = 0f
-            };
-            pill.Controls.Add(new Label
+            _unifiedHeader.Controls.Add(new Label
             {
                 Text = title.ToUpperInvariant(),
-                Font = AppTheme.Typography.CreateFont(8.5f, FontStyle.Bold),
-                ForeColor = AppTheme.Colors.TextPrimary,
+                Font = AppTheme.Typography.CreateFont(11.5f, FontStyle.Bold),
+                ForeColor = Color.FromArgb(117, 115, 140),
                 UseCompatibleTextRendering = true,
-                Dock = DockStyle.Fill,
-                TextAlign = ContentAlignment.MiddleCenter
+                AutoSize = true,
+                Location = new Point(24, 21)
             });
-            _unifiedHeader.Controls.Add(pill);
         }
         else
         {
             _unifiedHeader.Controls.Add(new Label
             {
                 Text = title,
-                Font = AppTheme.Typography.CreateFont(15f, FontStyle.Bold),
-                ForeColor = AppTheme.Colors.TextPrimary,
+                Font = AppTheme.Typography.CreateFont(16f, FontStyle.Bold),
+                ForeColor = AppTheme.Colors.Primary,
                 UseCompatibleTextRendering = true,
                 AutoSize = true,
-                Location = new Point(24, 18)
+                Location = new Point(24, 17)
             });
         }
 
@@ -101,14 +146,27 @@ public class BaseModalForm : Form
         _unifiedFooter = new Panel
         {
             Dock = DockStyle.Bottom,
-            Height = 76,
-            BackColor = AppTheme.Colors.SurfaceWhite,
-            Padding = new Padding(24, 14, 24, 14)
+            Height = 88,
+            BackColor = AppTheme.Colors.SurfaceModal,
+            Padding = new Padding(32, 20, 32, 24)
         };
         _unifiedFooter.Paint += (_, e) =>
         {
-            using var pen = new Pen(AppTheme.Colors.Divider, 1f);
-            e.Graphics.DrawLine(pen, 0, 0, _unifiedFooter.Width, 0);
+            e.Graphics.SmoothingMode = SmoothingMode.AntiAlias;
+            using var dividerPen = new Pen(AppTheme.Colors.BorderModal, 1f);
+            e.Graphics.DrawLine(dividerPen, 0, 0, _unifiedFooter.Width, 0);
+
+            if (_cornerRadius > 0)
+            {
+                int d = _cornerRadius * 2;
+                int h = _unifiedFooter.Height - 1;
+                using var borderPen = new Pen(AppTheme.Colors.BorderModal, 1f);
+                e.Graphics.DrawArc(borderPen, 0, h - d, d, d, 90, 90);
+                e.Graphics.DrawLine(borderPen, _cornerRadius, h, _unifiedFooter.Width - 1 - _cornerRadius, h);
+                e.Graphics.DrawArc(borderPen, _unifiedFooter.Width - 1 - d, h - d, d, d, 0, 90);
+                e.Graphics.DrawLine(borderPen, 0, 0, 0, h - _cornerRadius);
+                e.Graphics.DrawLine(borderPen, _unifiedFooter.Width - 1, 0, _unifiedFooter.Width - 1, h - _cornerRadius);
+            }
         };
 
         var flow = new FlowLayoutPanel
@@ -256,7 +314,16 @@ public class BaseModalForm : Form
     protected override void OnPaint(PaintEventArgs e)
     {
         base.OnPaint(e);
+        e.Graphics.SmoothingMode = SmoothingMode.AntiAlias;
         using var pen = new Pen(AppTheme.Colors.BorderModal, 1f);
-        e.Graphics.DrawRectangle(pen, 0, 0, Width - 1, Height - 1);
+        if (_cornerRadius > 0)
+        {
+            using var path = AppTheme.CreateRoundedRectPath(new Rectangle(0, 0, Width - 1, Height - 1), _cornerRadius);
+            e.Graphics.DrawPath(pen, path);
+        }
+        else
+        {
+            e.Graphics.DrawRectangle(pen, 0, 0, Width - 1, Height - 1);
+        }
     }
 }

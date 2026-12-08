@@ -16,7 +16,7 @@ public class EmployeeDetailsHubModal : BaseModalForm
     {
         Size = new Size(740, 740);
         MinimumSize = new Size(600, 540);
-        BackColor = AppTheme.Colors.SurfaceWhite;
+        BackColor = AppTheme.Colors.SurfaceModal;
 
         var header = BuildUnifiedHeader("Employee Details", asBadge: true);
 
@@ -24,7 +24,7 @@ public class EmployeeDetailsHubModal : BaseModalForm
         {
             Dock = DockStyle.Fill,
             AutoScroll = true,
-            BackColor = AppTheme.Colors.SurfaceWhite,
+            BackColor = AppTheme.Colors.SurfaceModal,
             Padding = new Padding(24, 16, 24, 16)
         };
 
@@ -34,7 +34,7 @@ public class EmployeeDetailsHubModal : BaseModalForm
             AutoSize = true,
             ColumnCount = 1,
             RowCount = 4,
-            BackColor = AppTheme.Colors.SurfaceWhite
+            BackColor = AppTheme.Colors.SurfaceModal
         };
         stack.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100f));
 

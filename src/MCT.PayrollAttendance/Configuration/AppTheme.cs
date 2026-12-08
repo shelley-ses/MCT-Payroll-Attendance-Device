@@ -76,6 +76,9 @@ public static class AppTheme
         private static readonly PrivateFontCollection FontCollection = new();
         private static readonly FontFamily? AfacadFamily = LoadEmbeddedAfacad();
 
+        [DllImport("gdi32.dll")]
+        private static extern IntPtr AddFontMemResourceEx(IntPtr pbFont, uint cbFont, IntPtr pdv, [In] ref uint pcFonts);
+
         private static FontFamily? LoadEmbeddedAfacad()
         {
             try
@@ -101,6 +104,8 @@ public static class AppTheme
                 try
                 {
                     Marshal.Copy(fontData, 0, ptr, fontData.Length);
+                    uint cFonts = 0;
+                    AddFontMemResourceEx(ptr, (uint)fontData.Length, IntPtr.Zero, ref cFonts);
                     FontCollection.AddMemoryFont(ptr, fontData.Length);
                     return FontCollection.Families.FirstOrDefault();
                 }

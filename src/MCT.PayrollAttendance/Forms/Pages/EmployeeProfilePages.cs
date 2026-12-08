@@ -516,7 +516,7 @@ public class EmployeeProfileHostControl : UserControl
 
         // Top Filter & Export Bar
         var actionBar = new Panel { Dock = DockStyle.Fill, BackColor = Color.Transparent };
-        var periodFilter = new FilterDropdown { Size = new Size(200, 36), Location = new Point(0, 6) };
+        var periodFilter = new FilterDropdown { Size = new Size(200, 40), Location = new Point(0, 4) };
         periodFilter.SetItems(["All Periods", "May 2025", "April 2025", "March 2025"], _selectedPayslipPeriod);
 
         var downloadFont = AppTheme.Typography.CreateFont(10.5f, FontStyle.Bold);
